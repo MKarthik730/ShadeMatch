@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block title %}HairID — Hair Type Detector &amp; Product Matcher{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">HairID <span class="page-subtitle">Hair Type Detector &amp; Product Matcher</span></h1>
+    <p class="page-desc">Upload a photo of your hair (natural state) to discover your exact hair type, get product recommendations, and try on hairstyles &amp; colors.</p>
+</div>
+
+<div class="feature-layout">
+    <!-- Left Column: Upload & Analysis -->
+    <div class="feature-col">
+        <div class="card">
+            <div class="card-header">
+                <h2>1. Analyze Your Hair</h2>
+                <p>Upload a photo of your hair in its natural state (no styling products)</p>
+            </div>
+            <div class="upload-zone" id="hairUpload" data-target="hair">
+                <div class="upload-placeholder">
+                    <span class="upload-icon">💁</span>
+                    <p class="upload-text">Drag &amp; drop your photo here, or click to browse</p>
+                    <p class="upload-hint">JPEG or PNG, max 10 MB</p>
+                </div>
+                <div class="upload-preview" style="display:none;">
+                    <img id="hairPreview" alt="Preview">
+                    <button class="btn btn-sm btn-outline upload-remove" onclick="resetUpload('hair')">✕ Remove</button>
+                </div>
+                <input type="file" accept="image/jpeg,image/png" class="upload-input" id="hairInput">
+            </div>
+            <button class="btn btn-primary btn-full" id="analyzeHairBtn" onclick="analyzeHair()" disabled>
+                Analyze Hair
+            </button>
+        </div>
+
+        <!-- Hair Profile Results -->
+        <div class="card results-card" id="hairProfileResults" style="display:none;">
+            <div class="card-header">
+                <h2>Your Hair Profile</h2>
+            </div>
+            <div class="hair-visual" id="hairVisual">
+                <div class="hair-icon-large" id="hairIcon">💁‍♀️</div>
+                <div class="hair-profile-summary" id="hairProfileSummary"></div>
+            </div>
+            <div class="result-badges" id="hairBadges">
+                <span class="badge" id="hairTextureBadge">—</span>
+                <span class="badge" id="hairDensityBadge">—</span>
+                <span class="badge" id="hairFrizzBadge">—</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Recommendations & Try-On -->
+    <div class="feature-col">
+        <!-- Hair Profile Card -->
+        <div class="card results-card" id="hairRecs" style="display:none;">
+            <div class="card-header">
+                <h2>Product Recommendations</h2>
+            </div>
+            <div class="hair-section">
+                <h3 class="hair-section-title green">✅ What Your Hair Needs</h3>
+                <p id="hairNeeds" class="hair-text"></p>
+            </div>
+            <div class="hair-section">
+                <h3 class="hair-section-title red">❌ What to Avoid</h3>
+                <p id="hairAvoid" class="hair-text"></p>
+            </div>
+            <div class="hair-section">
+                <h3 class="hair-section-title gold">🎯 Look For These Ingredients</h3>
+                <p id="hairLookFor" class="hair-text"></p>
+            </div>
+            <div class="hair-section">
+                <h3 class="hair-section-title">📦 Recommended Product Types</h3>
+                <div id="hairProductTypes" class="product-chips"></div>
+            </div>
+            <div class="hair-section">
+                <h3 class="hair-section-title">💡 Routine Tips</h3>
+                <p id="hairRoutineTips" class="hair-text"></p>
+            </div>
+            <div class="hair-section">
+                <h3 class="hair-section-title">🌀 Frizz Advice</h3>
+                <p id="hairFrizzAdvice" class="hair-text"></p>
+            </div>
+        </div>
+
+        <!-- Style Compatibility -->
+        <div class="card results-card" id="hairStyles" style="display:none;">
+            <div class="card-header">
+                <h2>Hairstyle Compatibility</h2>
+            </div>
+            <div id="styleList"></div>
+        </div>
+
+        <!-- Hair Color Suggestions -->
+        <div class="card results-card" id="hairColorSuggestions" style="display:none;">
+            <div class="card-header">
+                <h2>Hair Color Suggestions</h2>
+                <p>Based on your skin undertone (from ShadeMatch)</p>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Your Skin Undertone</label>
+                <div class="category-grid" id="undertoneGrid">
+                    <button class="category-chip" data-undertone="warm" onclick="selectUndertone(this, 'warm')">☀️ Warm</button>
+                    <button class="category-chip" data-undertone="cool" onclick="selectUndertone(this, 'cool')">❄️ Cool</button>
+                    <button class="category-chip active" data-undertone="neutral" onclick="selectUndertone(this, 'neutral')">⚖️ Neutral</button>
+                </div>
+            </div>
+            <button class="btn btn-primary btn-full" onclick="getHairColorSuggestions()">
+                Get Color Suggestions
+            </button>
+            <div id="colorSuggestionResults" style="display:none; margin-top: 1rem;">
+                <div class="hair-section">
+                    <h3 class="hair-section-title green">Best Hair Colors</h3>
+                    <div id="bestColors" class="product-chips"></div>
+                </div>
+                <div class="hair-section">
+                    <h3 class="hair-section-title red">Colors to Avoid</h3>
+                    <div id="avoidColors" class="product-chips"></div>
+                </div>
+                <p id="colorReason" class="hair-text" style="margin-top: 0.75rem; font-style: italic;"></p>
+            </div>
+        </div>
+
+        <!-- Hairstyle Simulation -->
+        <div class="card results-card">
+            <div class="card-header">
+                <h2>Hairstyle Simulation</h2>
+                <p>Try on different hairstyles (requires Perfect Corp API)</p>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="styleIdInput">Style ID</label>
+                <input type="text" id="styleIdInput" class="form-input" placeholder="Enter a hairstyle template ID" value="demo_style_1">
+            </div>
+            <button class="btn btn-primary btn-full" onclick="simulateHairstyle()">
+                Try Hairstyle
+            </button>
+            <div id="styleSimResults" style="display:none; margin-top: 1rem;">
+                <img id="styleSimImage" class="tryon-image" alt="Hairstyle simulation" src="">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-content">
+        <div class="spinner"></div>
+        <p class="loading-text" id="loadingText">Analyzing your hair...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let selectedUndertone = 'neutral';
+
+function selectUndertone(el, undertone) {
+    document.querySelectorAll('#undertoneGrid .category-chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    selectedUndertone = undertone;
+}
+
+async function analyzeHair() {
+    const file = document.getElementById('hairInput').files[0];
+    if (!file) return showError('Please upload a photo first.');
+
+    showLoading('Analyzing your hair...');
+
+    const formData = new FormData();
+    formData.append('photo', file);
+
+    try {
+        const res = await fetch('/api/analyze-hair', { method: 'POST', body: formData });
+        const data = await res.json();
+        hideLoading();
+
+        if (data.error) return showError(data.error);
+
+        // Show profile
+        document.getElementById('hairProfileResults').style.display = 'block';
+        document.getElementById('hairProfileSummary').textContent = data.profile_summary || '';
+
+        // Badges
+        document.getElementById('hairTextureBadge').textContent = `💇 ${(data.texture || 'Wavy').charAt(0).toUpperCase() + (data.texture || 'Wavy').slice(1)}`;
+        document.getElementById('hairDensityBadge').textContent = `📏 ${(data.density || 'Medium').charAt(0).toUpperCase() + (data.density || 'Medium').slice(1)} Density`;
+        document.getElementById('hairFrizzBadge').textContent = `🌀 ${(data.frizz || 'Medium').charAt(0).toUpperCase() + (data.frizz || 'Medium').slice(1)} Frizz`;
+
+        // Set hair icon based on texture
+        const iconMap = { straight: '💇‍♀️', wavy: '💁‍♀️', curly: '🦱', coily: '🦳' };
+        document.getElementById('hairIcon').textContent = iconMap[data.texture] || '💁‍♀️';
+
+        // Show recs
+        document.getElementById('hairRecs').style.display = 'block';
+        document.getElementById('hairNeeds').textContent = data.needs || 'No specific needs detected.';
+        document.getElementById('hairAvoid').textContent = data.avoid || 'No specific ingredients to avoid.';
+        document.getElementById('hairLookFor').textContent = data.look_for || 'No specific recommendations.';
+        document.getElementById('hairRoutineTips').textContent = data.routine_tips || 'Follow a consistent routine.';
+        document.getElementById('hairFrizzAdvice').textContent = data.frizz_advice || '';
+
+        // Product types
+        const ptContainer = document.getElementById('hairProductTypes');
+        ptContainer.innerHTML = data.product_types?.length
+            ? data.product_types.map(p => `<span class="product-chip">${p}</span>`).join('')
+            : '<p class="text-muted">No specific product recommendations.</p>';
+
+        // Style compatibility
+        if (data.style_compatibility?.length) {
+            document.getElementById('hairStyles').style.display = 'block';
+            const styleContainer = document.getElementById('styleList');
+            styleContainer.innerHTML = data.style_compatibility.map(s => `
+                <div class="style-item ${s.compatible ? 'compatible' : 'incompatible'}">
+                    <span class="style-icon">${s.compatible ? '✅' : '❌'}</span>
+                    <div>
+                        <strong>${s.style}</strong>
+                        <p class="style-note">${s.note}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Show color suggestions section
+        document.getElementById('hairColorSuggestions').style.display = 'block';
+        
+        scrollToElement('hairProfileResults');
+
+    } catch (err) {
+        hideLoading();
+        showError('Hair analysis failed: ' + err.message);
+    }
+}
+
+async function getHairColorSuggestions() {
+    showLoading('Getting color suggestions...');
+    try {
+        const res = await fetch('/api/hair-color-suggestions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ undertone: selectedUndertone }),
+        });
+        const data = await res.json();
+        hideLoading();
+
+        if (data.error) return showError(data.error);
+
+        document.getElementById('colorSuggestionResults').style.display = 'block';
+        document.getElementById('bestColors').innerHTML = data.best?.map(c => `<span class="product-chip">${c}</span>`).join('') || '';
+        document.getElementById('avoidColors').innerHTML = data.avoid?.map(c => `<span class="product-chip chip-avoid">${c}</span>`).join('') || '';
+        document.getElementById('colorReason').textContent = data.reason || '';
+
+        scrollToElement('colorSuggestionResults');
+
+    } catch (err) {
+        hideLoading();
+        showError('Failed to get suggestions: ' + err.message);
+    }
+}
+
+async function simulateHairstyle() {
+    const file = document.getElementById('hairInput').files[0];
+    if (!file) return showError('Please upload a hair photo first.');
+
+    showLoading('Generating hairstyle simulation...');
+
+    const formData = new FormData();
+    formData.append('photo', file);
+    formData.append('style_id', document.getElementById('styleIdInput').value || 'demo_style_1');
+
+    try {
+        const res = await fetch('/api/hairstyle-sim', { method: 'POST', body: formData });
+        const data = await res.json();
+        hideLoading();
+
+        if (data.error) return showError('Simulation error: ' + data.error);
+
+        document.getElementById('styleSimResults').style.display = 'block';
+        const img = document.getElementById('styleSimImage');
+        if (data.result_image_url) {
+            img.src = data.result_image_url;
+            img.style.display = 'block';
+        } else {
+            img.style.display = 'none';
+            document.getElementById('styleSimResults').innerHTML += 
+                '<div class="tryon-placeholder"><span>✨</span><p>Simulation ready! Check console for image URL.</p></div>';
+        }
+
+        scrollToElement('styleSimResults');
+
+    } catch (err) {
+        hideLoading();
+        showError('Simulation failed: ' + err.message);
+    }
+}
+</script>
+{% endblock %}

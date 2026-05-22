@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% block title %}ShadeMatch — Find Your Perfect Shade{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">ShadeMatch <span class="page-subtitle">Virtual Try-On &amp; Undertone Verdict</span></h1>
+    <p class="page-desc">Upload a photo to detect your skin undertone, then try on products and see if they truly match your complexion.</p>
+</div>
+
+<div class="feature-layout">
+    <!-- Left Column: Upload & Skin Tone Analysis -->
+    <div class="feature-col">
+        <div class="card">
+            <div class="card-header">
+                <h2>1. Analyze Your Skin Tone</h2>
+                <p>Upload a well-lit selfie (no makeup preferred)</p>
+            </div>
+            <div class="upload-zone" id="skinToneUpload" data-target="skin-tone">
+                <div class="upload-placeholder">
+                    <span class="upload-icon">📸</span>
+                    <p class="upload-text">Drag &amp; drop your photo here, or click to browse</p>
+                    <p class="upload-hint">JPEG or PNG, max 10 MB</p>
+                </div>
+                <div class="upload-preview" style="display:none;">
+                    <img id="skinTonePreview" alt="Preview">
+                    <button class="btn btn-sm btn-outline upload-remove" onclick="resetUpload('skinTone')">✕ Remove</button>
+                </div>
+                <input type="file" accept="image/jpeg,image/png" class="upload-input" id="skinToneInput">
+            </div>
+            <div class="photo-tips">
+                <p class="photo-tips-title">📷 Photo tips for best results:</p>
+                <ul class="photo-tips-list">
+                    <li>Face should fill most of the frame (shoulders to forehead)</li>
+                    <li>Look straight at the camera with good lighting</li>
+                    <li>Avoid sunglasses, heavy shadows, or extreme angles</li>
+                    <li>No makeup or heavy filters preferred</li>
+                </ul>
+            </div>
+            <button class="btn btn-primary btn-full" id="analyzeSkinToneBtn" onclick="analyzeSkinTone()" disabled>
+                Analyze Skin Tone
+            </button>
+        </div>
+
+        <!-- Skin Tone Results -->
+        <div class="card results-card" id="skinToneResults" style="display:none;">
+            <div class="card-header">
+                <h2>Your Skin Profile</h2>
+            </div>
+            <div class="result-badges" id="toneBadges">
+                <span class="badge" id="undertoneBadge">—</span>
+                <span class="badge" id="depthBadge">—</span>
+            </div>
+            <div class="tone-visual" id="toneVisual">
+                <div class="tone-swatch" id="toneSwatch" style="--swatch-color: #C9A84C;"></div>
+                <div class="tone-desc" id="toneDesc">Your skin has a <strong>warm</strong> undertone with <strong>medium</strong> depth.</div>
+            </div>
+            <div class="tone-colors" id="toneColors">
+                <p class="tone-colors-title">✨ Colors that complement your tone:</p>
+                <div class="color-chips" id="colorChips"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Try-On & Verdict -->
+    <div class="feature-col">
+        <div class="card">
+            <div class="card-header">
+                <h2>2. Try On a Product</h2>
+                <p>Choose a category and see how it looks on your photo</p>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Product Category</label>
+                <div class="category-grid" id="productCategoryGrid">
+                    <button class="category-chip active" data-type="lipstick" onclick="selectCategory(this, 'lipstick')">💄 Lipstick</button>
+                    <button class="category-chip" data-type="clothes" onclick="selectCategory(this, 'clothes')">👗 Clothing</button>
+                    <button class="category-chip" data-type="bag" onclick="selectCategory(this, 'bag')">👜 Bag</button>
+                    <button class="category-chip" data-type="scarf" onclick="selectCategory(this, 'scarf')">🧣 Scarf</button>
+                    <button class="category-chip" data-type="hat" onclick="selectCategory(this, 'hat')">🎩 Hat</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="productColorInput">Product Color</label>
+                <input type="text" id="productColorInput" class="form-input" placeholder="e.g. Coral Red, Nude Beige, Cool Pink" value="Coral Red">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="productIdInput">Product ID (optional, for Perfect Corp try-on)</label>
+                <input type="text" id="productIdInput" class="form-input" placeholder="Leave blank for demo">
+            </div>
+            <button class="btn btn-primary btn-full" id="tryOnBtn" onclick="tryOnProduct()">
+                Try It On
+            </button>
+        </div>
+
+        <!-- Try-On Result -->
+        <div class="card results-card" id="tryOnResults" style="display:none;">
+            <div class="card-header">
+                <h2>Try-On Result</h2>
+            </div>
+            <div class="tryon-image-wrapper">
+                <img id="tryOnImage" class="tryon-image" alt="Try-on result" src="">
+            </div>
+        </div>
+
+        <!-- Verdict -->
+        <div class="card results-card" id="verdictCard" style="display:none;">
+            <div class="card-header">
+                <h2>Undertone Verdict</h2>
+            </div>
+            <div class="verdict-banner" id="verdictBanner">
+                <span class="verdict-icon" id="verdictIcon">✅</span>
+                <div>
+                    <div class="verdict-label" id="verdictLabel">Perfect Match</div>
+                    <p class="verdict-text" id="verdictText">This shade complements your warm undertone.</p>
+                </div>
+            </div>
+            <div class="verdict-detail" id="verdictDetail">
+                <p class="verdict-advice" id="verdictAdvice"></p>
+                <div class="alternatives-list" id="alternativesList">
+                    <p class="alternatives-title">🎯 Alternative shades for you:</p>
+                    <ul id="alternativesUl"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-content">
+        <div class="spinner"></div>
+        <p class="loading-text" id="loadingText">Analyzing your photo...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Store the most recent analysis data
+let lastSkinToneData = null;
+let selectedCategory = 'lipstick';
+
+function selectCategory(el, type) {
+    document.querySelectorAll('.category-chip').forEach(c => c.classList.remove('active'));
+    el.classList.add('active');
+    selectedCategory = type;
+}
+
+async function analyzeSkinTone() {
+    const file = document.getElementById('skinToneInput').files[0];
+    if (!file) return showError('Please upload a photo first.');
+
+    showLoading('Analyzing your skin tone...');
+    
+    const formData = new FormData();
+    formData.append('photo', file);
+
+    try {
+        const res = await fetch('/api/analyze-skin-tone', { method: 'POST', body: formData });
+        const data = await res.json();
+        hideLoading();
+
+        if (data.error) return showError(data.error);
+
+        lastSkinToneData = data;
+
+        // Display results
+        document.getElementById('skinToneResults').style.display = 'block';
+        document.getElementById('undertoneBadge').textContent = `🧑 ${data.undertone?.charAt(0).toUpperCase() + data.undertone?.slice(1) || 'Neutral'} Undertone`;
+        document.getElementById('depthBadge').textContent = `🎨 ${data.depth?.charAt(0).toUpperCase() + data.depth?.slice(1) || 'Medium'} Depth`;
+
+        // Update swatch
+        const swatch = document.getElementById('toneSwatch');
+        swatch.style.setProperty('--swatch-color', getToneColor(data.undertone, data.depth));
+        document.getElementById('toneDesc').innerHTML = `Your skin has a <strong>${data.undertone || 'neutral'}</strong> undertone with <strong>${data.depth || 'medium'}</strong> depth.`;
+
+        // Show complementary colors
+        showComplementaryColors(data.undertone);
+
+        // Enable try-on
+        document.getElementById('tryOnBtn').disabled = false;
+
+        // Auto-fetch verdict for default color
+        setTimeout(() => getVerdict(), 500);
+
+        scrollToElement('skinToneResults');
+
+    } catch (err) {
+        hideLoading();
+        showError('Analysis failed: ' + err.message);
+    }
+}
+
+function getToneColor(undertone, depth) {
+    const colors = {
+        warm: { light: '#F5D6B8', medium: '#D4A574', deep: '#8B5E3C', rich: '#6B3F1F' },
+        cool: { light: '#F0D0D0', medium: '#C9A0B0', deep: '#8B6070', rich: '#6B4050' },
+        neutral: { light: '#EDE0D4', medium: '#C9B9A8', deep: '#8B7B6B', rich: '#6B5B4B' },
+    };
+    const palette = colors[undertone] || colors.neutral;
+    return palette[depth] || palette.medium;
+}
+
+function showComplementaryColors(undertone) {
+    const chipSets = {
+        warm: ['Terracotta', 'Coral', 'Warm Bronze', 'Gold', 'Peach'],
+        cool: ['Mauve', 'Rose', 'Berry', 'Plum', 'Silver'],
+        neutral: ['Rosewood', 'Dusty Pink', 'Beige', 'Mushroom', 'Champagne'],
+    };
+    const chips = chipSets[undertone] || chipSets.neutral;
+    const container = document.getElementById('colorChips');
+    container.innerHTML = chips.map(c => `<span class="color-chip">${c}</span>`).join('');
+}
+
+async function tryOnProduct() {
+    const file = document.getElementById('skinToneInput').files[0];
+    if (!file) return showError('Please upload a photo first on step 1.');
+
+    showLoading('Applying virtual try-on...');
+
+    const formData = new FormData();
+    formData.append('photo', file);
+    formData.append('product_type', selectedCategory);
+    formData.append('product_id', document.getElementById('productIdInput').value || '');
+
+    try {
+        const res = await fetch('/api/tryon', { method: 'POST', body: formData });
+        const data = await res.json();
+        hideLoading();
+
+        if (data.error) return showError('Try-on error: ' + data.error);
+
+        document.getElementById('tryOnResults').style.display = 'block';
+        const img = document.getElementById('tryOnImage');
+        if (data.result_image_url) {
+            img.src = data.result_image_url;
+            img.style.display = 'block';
+        } else {
+            // Show a simulation placeholder
+            img.style.display = 'none';
+            document.querySelector('.tryon-image-wrapper').innerHTML += 
+                '<div class="tryon-placeholder"><span>✨</span><p>Try-on simulation ready! (API response received — check console for image URL)</p></div>';
+        }
+
+        scrollToElement('tryOnResults');
+        getVerdict();
+
+    } catch (err) {
+        hideLoading();
+        showError('Try-on failed: ' + err.message);
+    }
+}
+
+async function getVerdict() {
+    if (!lastSkinToneData) return;
+
+    const productColor = document.getElementById('productColorInput').value.trim();
+    if (!productColor) return;
+
+    // Don't show loading if called after try-on (already loading)
+    const isStandalone = !document.getElementById('loadingOverlay').classList.contains('active');
+    if (isStandalone) showLoading('Getting your personalized verdict...');
+
+    try {
+        const res = await fetch('/api/shade-verdict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                undertone: lastSkinToneData.undertone,
+                depth: lastSkinToneData.depth,
+                product_color: productColor,
+                product_type: selectedCategory,
+            }),
+        });
+        const data = await res.json();
+        if (isStandalone) hideLoading();
+
+        if (data.error) {
+            if (isStandalone) hideLoading();
+            return;
+        }
+
+        const v = data.verdict;
+        document.getElementById('verdictCard').style.display = 'block';
+
+        const banner = document.getElementById('verdictBanner');
+        banner.className = 'verdict-banner verdict-' + v.verdict;
+
+        document.getElementById('verdictIcon').textContent = v.verdict === 'works' ? '✅' : v.verdict === 'caution' ? '⚠️' : '❌';
+        document.getElementById('verdictLabel').textContent = v.label || v.verdict;
+        document.getElementById('verdictText').textContent = v.explanation || '';
+        document.getElementById('verdictAdvice').textContent = v.deep_advice || '';
+
+        const ul = document.getElementById('alternativesUl');
+        ul.innerHTML = '';
+        if (v.alternatives && v.alternatives.length) {
+            v.alternatives.forEach(alt => {
+                const li = document.createElement('li');
+                li.textContent = alt;
+                ul.appendChild(li);
+            });
+        }
+
+        scrollToElement('verdictCard');
+
+    } catch (err) {
+        if (isStandalone) hideLoading();
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% block title %}RoutineGuard — Skincare Ingredient Checker{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 class="page-title">RoutineGuard <span class="page-subtitle">Skincare Ingredient Conflict Checker</span></h1>
+    <p class="page-desc">Upload a photo for AI skin analysis, then list your ingredients to detect dangerous combos and build a personalised AM/PM routine.</p>
+</div>
+
+<div class="feature-layout">
+    <!-- Left Column: Skin Analysis -->
+    <div class="feature-col">
+        <div class="card">
+            <div class="card-header">
+                <h2>1. Analyze Your Skin</h2>
+                <p>Upload a selfie to detect skin type, concerns, and sensitivity</p>
+            </div>
+            <div class="upload-zone" id="skinUpload" data-target="skin">
+                <div class="upload-placeholder">
+                    <span class="upload-icon">🧴</span>
+                    <p class="upload-text">Drag &amp; drop your photo here, or click to browse</p>
+                    <p class="upload-hint">JPEG or PNG, max 10 MB</p>
+                </div>
+                <div class="upload-preview" style="display:none;">
+                    <img id="skinPreview" alt="Preview">
+                    <button class="btn btn-sm btn-outline upload-remove" onclick="resetUpload('skin')">✕ Remove</button>
+                </div>
+                <input type="file" accept="image/jpeg,image/png" class="upload-input" id="skinInput">
+            </div>
+            <button class="btn btn-primary btn-full" id="analyzeSkinBtn" onclick="analyzeSkin()" disabled>
+                Analyze Skin
+            </button>
+        </div>
+
+        <!-- Skin Analysis Results -->
+        <div class="card results-card" id="skinAnalysisResults" style="display:none;">
+            <div class="card-header">
+                <h2>Your Skin Profile</h2>
+            </div>
+            <div class="result-badges" id="skinBadges">
+                <span class="badge" id="skinTypeBadge">—</span>
+                <span class="badge" id="sensitivityBadge">—</span>
+            </div>
+            <div class="concerns-list" id="concernsList">
+                <p class="concerns-title">🔍 Top Concerns Detected:</p>
+                <ul id="concernsUl"></ul>
+            </div>
+        </div>
+
+        <!-- Ingredient Input -->
+        <div class="card">
+            <div class="card-header">
+                <h2>2. Enter Your Ingredients</h2>
+                <p>List the active ingredients in your current or planned products</p>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Common ingredients (click to add)</label>
+                <div class="ingredient-quick-add">
+                    <button class="chip-sm" onclick="addIngredientSuggestion('Retinol 0.5%')">Retinol 0.5%</button>
+                    <button class="chip-sm" onclick="addIngredientSuggestion('Vitamin C 20%')">Vitamin C 20%</button>
+                    <button class="chip-sm" onclick="addIngredientSuggestion('Niacinamide 10%')">Niacinamide 10%</button>
+                    <button class="chip-sm" onclick="addIngredientSuggestion('AHA 7%')">AHA 7%</button>
+                    <button class="chip-sm" onclick="addIngredientSuggestion('BHA 2%')">BHA 2%</button>
+                    <button class="chip-sm" onclick="addIngredientSuggestion('Hyaluronic Acid')">Hyaluronic Acid</button>
+                    <button class="chip-sm" onclick="addIngredientSuggestion('Benzoyl Peroxide')">Benzoyl Peroxide</button>
+                    <button class="chip-sm" onclick="addIngredientSuggestion('Peptides')">Peptides</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="ingredientInput">Type an ingredient</label>
+                <div class="input-row">
+                    <input type="text" id="ingredientInput" class="form-input" placeholder="e.g. Retinol 0.5%" 
+                           onkeydown="if(event.key==='Enter') addIngredient()">
+                    <button class="btn btn-outline btn-sm" onclick="addIngredient()">+ Add</button>
+                </div>
+            </div>
+            <div class="ingredient-tags" id="ingredientTags">
+                <p class="empty-state">No ingredients added yet. Click suggestions above or type your own.</p>
+            </div>
+            <button class="btn btn-primary btn-full" id="checkIngredientsBtn" onclick="checkIngredients()" disabled>
+                Check for Conflicts
+            </button>
+        </div>
+    </div>
+
+    <!-- Right Column: Results -->
+    <div class="feature-col">
+        <!-- Conflict Results -->
+        <div class="card results-card" id="conflictResults" style="display:none;">
+            <div class="card-header">
+                <h2>Conflict Analysis</h2>
+            </div>
+            <div id="conflictSummary"></div>
+            <div id="dangerList"></div>
+            <div id="cautionList"></div>
+            <div id="powerPairList"></div>
+        </div>
+
+        <!-- Routine -->
+        <div class="card results-card" id="routineResults" style="display:none;">
+            <div class="card-header">
+                <h2>Your Personalised Routine</h2>
+            </div>
+            <div id="routineAdvice" class="routine-advice"></div>
+            <div class="routine-grid">
+                <div class="routine-col" id="amRoutine">
+                    <h3 class="routine-col-title am">☀️ Morning</h3>
+                    <ul id="amList"></ul>
+                </div>
+                <div class="routine-col" id="pmRoutine">
+                    <h3 class="routine-col-title pm">🌙 Evening</h3>
+                    <ul id="pmList"></ul>
+                </div>
+            </div>
+            <div id="alternateRoutine" style="display:none;">
+                <h3 class="routine-col-title alternate">🔄 Alternate Days</h3>
+                <ul id="alternateList"></ul>
+            </div>
+            <div id="redundantSection" style="display:none;">
+                <h3 class="redundant-title">♻️ Redundancy Notice</h3>
+                <ul id="redundantList"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-content">
+        <div class="spinner"></div>
+        <p class="loading-text" id="loadingText">Analyzing...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let ingredientList = [];
+let lastSkinAnalysis = null;
+
+function addIngredientSuggestion(name) {
+    document.getElementById('ingredientInput').value = name;
+    addIngredient();
+}
+
+function addIngredient() {
+    const input = document.getElementById('ingredientInput');
+    const val = input.value.trim();
+    if (!val || ingredientList.includes(val)) return;
+
+    ingredientList.push(val);
+    input.value = '';
+    renderIngredientTags();
+    document.getElementById('checkIngredientsBtn').disabled = false;
+}
+
+function removeIngredient(index) {
+    ingredientList.splice(index, 1);
+    renderIngredientTags();
+    if (ingredientList.length === 0) {
+        document.getElementById('checkIngredientsBtn').disabled = true;
+    }
+}
+
+function renderIngredientTags() {
+    const container = document.getElementById('ingredientTags');
+    if (ingredientList.length === 0) {
+        container.innerHTML = '<p class="empty-state">No ingredients added yet. Click suggestions above or type your own.</p>';
+        return;
+    }
+    container.innerHTML = ingredientList.map((ing, i) => `
+        <span class="ingredient-tag">
+            ${ing}
+            <button onclick="removeIngredient(${i})" class="tag-remove">×</button>
+        </span>
+    `).join('');
+}
+
+async function analyzeSkin() {
+    const file = document.getElementById('skinInput').files[0];
+    if (!file) return showError('Please upload a photo first.');
+
+    showLoading('Analyzing your skin...');
+
+    const formData = new FormData();
+    formData.append('photo', file);
+
+    try {
+        const res = await fetch('/api/analyze-skin', { method: 'POST', body: formData });
+        const data = await res.json();
+        hideLoading();
+
+        if (data.error) return showError(data.error);
+
+        lastSkinAnalysis = data;
+        document.getElementById('skinAnalysisResults').style.display = 'block';
+
+        const skinType = data.skin_type?.charAt(0).toUpperCase() + data.skin_type?.slice(1) || 'Combination';
+        document.getElementById('skinTypeBadge').textContent = `🧑 ${skinType} Skin`;
+        document.getElementById('sensitivityBadge').textContent = `🔬 Sensitivity: ${(data.sensitivity || 'Medium').charAt(0).toUpperCase() + (data.sensitivity || 'Medium').slice(1)}`;
+
+        const ul = document.getElementById('concernsUl');
+        ul.innerHTML = '';
+        if (data.concerns && data.concerns.length) {
+            data.concerns.forEach(c => {
+                const li = document.createElement('li');
+                li.textContent = typeof c === 'string' ? c.charAt(0).toUpperCase() + c.slice(1) : c;
+                ul.appendChild(li);
+            });
+        } else {
+            ul.innerHTML = '<li>No specific concerns detected (normal skin)</li>';
+        }
+
+        scrollToElement('skinAnalysisResults');
+
+    } catch (err) {
+        hideLoading();
+        showError('Skin analysis failed: ' + err.message);
+    }
+}
+
+async function checkIngredients() {
+    if (ingredientList.length === 0) return showError('Please add at least one ingredient.');
+
+    showLoading('Checking ingredient conflicts...');
+
+    try {
+        const res = await fetch('/api/check-ingredients', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ingredients: ingredientList,
+                skin_analysis: lastSkinAnalysis || {},
+            }),
+        });
+        const data = await res.json();
+        hideLoading();
+
+        if (data.error) return showError(data.error);
+
+        renderConflicts(data.conflicts);
+        renderRoutine(data.routine);
+        scrollToElement('conflictResults');
+
+    } catch (err) {
+        hideLoading();
+        showError('Ingredient check failed: ' + err.message);
+    }
+}
+
+function renderConflicts(conflicts) {
+    document.getElementById('conflictResults').style.display = 'block';
+
+    const summary = document.getElementById('conflictSummary');
+    const total = (conflicts.danger?.length || 0) + (conflicts.caution?.length || 0) + (conflicts.power_pair?.length || 0);
+    summary.innerHTML = `<p>Found <strong>${total}</strong> interactions in your ingredient list.</p>`;
+    if (conflicts.unknown?.length) {
+        summary.innerHTML += `<p class="text-muted">Unrecognized ingredients: ${conflicts.unknown.join(', ')}</p>`;
+    }
+
+    // Danger
+    const dangerEl = document.getElementById('dangerList');
+    if (conflicts.danger?.length) {
+        dangerEl.innerHTML = `
+            <h3 class="conflict-heading danger">🔴 DO NOT MIX (${conflicts.danger.length})</h3>
+            ${conflicts.danger.map(c => `
+                <div class="conflict-item danger">
+                    <p class="conflict-pair"><strong>${c.ingredients.join(' + ')}</strong></p>
+                    <p class="conflict-reason">${c.reason}</p>
+                    <p class="conflict-fix">✅ ${c.fix}</p>
+                </div>
+            `).join('')}
+        `;
+    } else {
+        dangerEl.innerHTML = '';
+    }
+
+    // Caution
+    const cautionEl = document.getElementById('cautionList');
+    if (conflicts.caution?.length) {
+        cautionEl.innerHTML = `
+            <h3 class="conflict-heading caution">🟡 USE WITH CAUTION (${conflicts.caution.length})</h3>
+            ${conflicts.caution.map(c => `
+                <div class="conflict-item caution">
+                    <p class="conflict-pair"><strong>${c.ingredients.join(' + ')}</strong></p>
+                    <p class="conflict-reason">${c.reason}</p>
+                    <p class="conflict-fix">💡 ${c.fix}</p>
+                </div>
+            `).join('')}
+        `;
+    } else {
+        cautionEl.innerHTML = '';
+    }
+
+    // Power pairs
+    const powerEl = document.getElementById('powerPairList');
+    if (conflicts.power_pair?.length) {
+        powerEl.innerHTML = `
+            <h3 class="conflict-heading power">🟢 POWER PAIRS (${conflicts.power_pair.length})</h3>
+            ${conflicts.power_pair.map(c => `
+                <div class="conflict-item power">
+                    <p class="conflict-pair"><strong>${c.ingredients.join(' + ')}</strong></p>
+                    <p class="conflict-reason">${c.reason}</p>
+                    <p class="conflict-fix">✨ ${c.fix}</p>
+                </div>
+            `).join('')}
+        `;
+    } else {
+        powerEl.innerHTML = '';
+    }
+}
+
+function renderRoutine(routine) {
+    if (!routine) return;
+    document.getElementById('routineResults').style.display = 'block';
+
+    document.getElementById('routineAdvice').textContent = routine.advice || '';
+
+    // AM
+    document.getElementById('amList').innerHTML = routine.am?.length 
+        ? routine.am.map(i => `<li>${i}</li>`).join('')
+        : '<li class="text-muted">No morning products</li>';
+
+    // PM
+    document.getElementById('pmList').innerHTML = routine.pm?.length
+        ? routine.pm.map(i => `<li>${i}</li>`).join('')
+        : '<li class="text-muted">No evening products</li>';
+
+    // Alternate
+    if (routine.alternate?.length) {
+        document.getElementById('alternateRoutine').style.display = 'block';
+        document.getElementById('alternateList').innerHTML = routine.alternate.map(i => `<li>${i}</li>`).join('');
+    } else {
+        document.getElementById('alternateRoutine').style.display = 'none';
+    }
+
+    // Redundant
+    if (routine.redundant?.length) {
+        document.getElementById('redundantSection').style.display = 'block';
+        document.getElementById('redundantList').innerHTML = routine.redundant.map(r => `<li>${r}</li>`).join('');
+    } else {
+        document.getElementById('redundantSection').style.display = 'none';
+    }
+}
+</script>
+{% endblock %}
